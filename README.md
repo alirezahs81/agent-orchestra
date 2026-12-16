@@ -2,7 +2,7 @@
 
 **A clean, production-oriented multi-agent LLM orchestration system.**
 
-Agent Orchestra coordinates four specialized agents — **Planner**, **Researcher**, **Critic**, and **Executor** — to solve complex goals through structured collaboration. It includes shared memory, a tool registry, an LLM abstraction layer (OpenAI-compatible + mock provider), a FastAPI service, a CLI, and a Streamlit demo.
+Agent Orchestra coordinates four specialized agents — **Planner**, **Researcher**, **Critic**, and **Executor** — to solve complex goals through structured collaboration. It includes shared memory, a tool registry with tool-calling support, an LLM abstraction layer (OpenAI-compatible + mock provider), a lightweight evaluation layer, a FastAPI service, a CLI, and a Streamlit demo.
 
 Designed to be fully typed, testable, easy to extend, and usable both locally (without an API key) and with real LLM providers.
 
@@ -13,9 +13,11 @@ Designed to be fully typed, testable, easy to extend, and usable both locally (w
 | Feature | Description |
 |---------|-------------|
 | **Specialized Agents** | Planner, Researcher, Critic, Executor with clear responsibilities |
+| **Tool Use** | Researcher can call tools via a simple text protocol |
+| **Built-in Tools** | echo, word_count, summarize_local, list_tools, current_time, extract_keywords, calc |
 | **Shared Memory** | Conversation history + working memory across agents |
-| **Tool Registry** | Simple decorator-based tools, easy to extend |
 | **LLM Abstraction** | OpenAI-compatible API + automatic MockLLM fallback |
+| **Evaluation** | Lightweight heuristic quality checks on pipeline outputs |
 | **Orchestrator** | Deterministic pipeline: Plan → Research → Critique → Execute |
 | **FastAPI** | REST API with `/run` and `/health` endpoints |
 | **CLI** | Beautiful terminal output powered by Rich |
@@ -36,7 +38,7 @@ User Goal
 └──────┬──────┘
        ▼
 ┌─────────────┐
-│ Researcher  │  → gathers information & insights
+│ Researcher  │  → gathers information (can call tools)
 └──────┬──────┘
        ▼
 ┌─────────────┐
@@ -45,10 +47,12 @@ User Goal
        ▼
 ┌─────────────┐
 │  Executor   │  → produces the final polished answer
+└──────┬──────┘
+       ▼
+┌─────────────┐
+│ Evaluation  │  → lightweight quality score + notes
 └─────────────┘
 ```
-
-All agents share the same memory and can access the tool registry.
 
 ---
 
@@ -61,6 +65,7 @@ agent-orchestra/
 │   ├── tools/               # Tool base + built-in tools
 │   ├── memory/              # Shared memory
 │   ├── llm/                 # LLM providers (OpenAI-compatible + Mock)
+│   ├── evaluation.py        # Heuristic evaluation
 │   ├── schemas.py           # Pydantic models
 │   ├── orchestrator.py      # Main coordination loop
 │   ├── api.py               # FastAPI application
@@ -131,7 +136,7 @@ curl http://localhost:8000/health
 # Run the full pipeline
 curl -X POST http://localhost:8000/run \
   -H "Content-Type: application/json" \
-  -d '{"goal": "Explain the benefits of multi-agent systems"}'
+  -d '{"goal": "Explain the benefits of multi-agent systems", "evaluate": true}'
 ```
 
 **Response shape:**
@@ -142,9 +147,37 @@ curl -X POST http://localhost:8000/run \
   "plan": "...",
   "research": "...",
   "critique": "...",
-  "final": "..."
+  "final": "...",
+  "evaluation": {
+    "score": 0.9,
+    "notes": ["All basic quality checks passed"]
+  }
 }
 ```
+
+---
+
+## Tool Calling Protocol
+
+Agents that have `allow_tools = True` (currently the Researcher) can request tools with:
+
+```text
+TOOL: tool_name | arg1=value1 | arg2=value2
+```
+
+The orchestrator executes the tool, feeds the result back, and lets the agent continue.
+
+**Built-in tools:**
+
+| Tool | Description |
+|------|-------------|
+| `echo` | Echo text |
+| `word_count` | Count words |
+| `summarize_local` | Short extractive summary |
+| `list_tools` | List registered tools |
+| `current_time` | Current UTC time |
+| `extract_keywords` | Simple keyword extraction |
+| `calc` | Safe arithmetic calculator |
 
 ---
 
@@ -170,6 +203,7 @@ from agent_orchestra.agents.base import BaseAgent
 
 class SummarizerAgent(BaseAgent):
     name = "summarizer"
+    allow_tools = False
     system_prompt = "You are a concise summarizer..."
 ```
 
@@ -178,7 +212,7 @@ Then wire it into the `Orchestrator`.
 ### Swap the LLM
 
 ```python
-from agent_orchestra.llm import OpenAICompatibleLLM, MockLLM
+from agent_orchestra.llm import OpenAICompatibleLLM
 
 llm = OpenAICompatibleLLM(
     api_key="...",
@@ -223,10 +257,10 @@ docker run -p 8000:8000 -e OPENAI_API_KEY=sk-... agent-orchestra
 
 ## Design Principles
 
-- **Clear separation of concerns** — agents, tools, memory, and LLM are independent
+- **Clear separation of concerns** — agents, tools, memory, LLM, and evaluation are independent
 - **Local-first** — works fully offline via MockLLM
 - **Typed & validated** — Pydantic models throughout
-- **Testable** — pure async interfaces, no hidden global state beyond settings
+- **Testable** — pure async interfaces, deterministic evaluation
 - **Extensible** — add agents/tools without touching the core loop
 
 ---

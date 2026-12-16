@@ -1,6 +1,7 @@
 import logging
 
 from agent_orchestra.agents import CriticAgent, ExecutorAgent, PlannerAgent, ResearcherAgent
+from agent_orchestra.evaluation import EvalResult, evaluate_pipeline_result
 from agent_orchestra.llm import get_llm
 from agent_orchestra.memory import Memory
 from agent_orchestra.tools import registry
@@ -21,7 +22,7 @@ class Orchestrator:
         self.critic = CriticAgent(self.llm, self.memory, self.tools)
         self.executor = ExecutorAgent(self.llm, self.memory, self.tools)
 
-    async def run(self, goal: str) -> dict[str, str]:
+    async def run(self, goal: str, evaluate: bool = True) -> dict:
         logger.info("Starting orchestration for goal: %s", goal[:80])
 
         self.memory.add("user", goal)
@@ -36,7 +37,7 @@ class Orchestrator:
         research = await self.researcher.run(
             f"Goal:\n{goal}\n\nPlan:\n{plan}\n\n"
             f"Gather relevant information, facts, and insights that will help achieve the goal. "
-            f"Be structured and factual."
+            f"Be structured and factual. You may use tools if helpful."
         )
         self.memory.set("research", research)
         logger.debug("Research produced")
@@ -57,10 +58,20 @@ class Orchestrator:
         self.memory.set("final", final)
         logger.info("Orchestration finished")
 
-        return {
+        result: dict = {
             "goal": goal,
             "plan": plan,
             "research": research,
             "critique": critique,
             "final": final,
         }
+
+        if evaluate:
+            eval_result: EvalResult = evaluate_pipeline_result(result)
+            result["evaluation"] = {
+                "score": eval_result.score,
+                "notes": eval_result.notes,
+            }
+            logger.info("Evaluation score: %s", eval_result.score)
+
+        return result

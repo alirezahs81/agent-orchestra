@@ -3,6 +3,7 @@ from agent_orchestra.agents.base import BaseAgent
 
 class PlannerAgent(BaseAgent):
     name = "planner"
+    allow_tools = False
     system_prompt = (
         "You are the Planner agent in a multi-agent system.\n"
         "Your only job is to break the user's goal into a clear, numbered sequence of steps.\n"

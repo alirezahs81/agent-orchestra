@@ -1,4 +1,3 @@
-import pytest
 from fastapi.testclient import TestClient
 
 from agent_orchestra.api import app
@@ -13,9 +12,11 @@ def test_health():
     assert data["status"] == "ok"
 
 
-@pytest.mark.asyncio
-async def test_run_endpoint():
-    resp = client.post("/run", json={"goal": "Explain multi-agent systems in one paragraph"})
+def test_run_endpoint():
+    resp = client.post(
+        "/run",
+        json={"goal": "Explain multi-agent systems in one paragraph", "evaluate": True},
+    )
     assert resp.status_code == 200
     data = resp.json()
     assert "plan" in data
@@ -23,6 +24,18 @@ async def test_run_endpoint():
     assert "critique" in data
     assert "final" in data
     assert len(data["final"]) > 10
+    assert data.get("evaluation") is not None
+    assert "score" in data["evaluation"]
+
+
+def test_run_without_evaluation():
+    resp = client.post(
+        "/run",
+        json={"goal": "Explain multi-agent systems briefly", "evaluate": False},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data.get("evaluation") is None
 
 
 def test_run_validation():

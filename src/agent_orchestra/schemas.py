@@ -8,6 +8,15 @@ class RunRequest(BaseModel):
         max_length=4000,
         examples=["Explain the benefits and trade-offs of multi-agent LLM systems"],
     )
+    evaluate: bool = Field(
+        default=True,
+        description="Whether to attach a lightweight heuristic evaluation to the response",
+    )
+
+
+class EvaluationOut(BaseModel):
+    score: float
+    notes: list[str]
 
 
 class RunResponse(BaseModel):
@@ -16,6 +25,7 @@ class RunResponse(BaseModel):
     research: str
     critique: str
     final: str
+    evaluation: EvaluationOut | None = None
 
 
 class HealthResponse(BaseModel):

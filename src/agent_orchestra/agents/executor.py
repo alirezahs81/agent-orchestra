@@ -3,6 +3,7 @@ from agent_orchestra.agents.base import BaseAgent
 
 class ExecutorAgent(BaseAgent):
     name = "executor"
+    allow_tools = False
     system_prompt = (
         "You are the Executor agent in a multi-agent system.\n"
         "Your job is to produce the final, polished answer using the plan, research, and critic feedback.\n"

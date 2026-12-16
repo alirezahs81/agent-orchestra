@@ -22,5 +22,5 @@ async def health() -> HealthResponse:
 async def run_agents(req: RunRequest) -> RunResponse:
     """Execute the full multi-agent pipeline on the given goal."""
     orch = Orchestrator()
-    result = await orch.run(req.goal)
+    result = await orch.run(req.goal, evaluate=req.evaluate)
     return RunResponse(**result)

@@ -16,6 +16,7 @@ console = Console()
 def run(
     goal: str = typer.Argument(..., help="The goal for the agents to solve"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging"),
+    no_eval: bool = typer.Option(False, "--no-eval", help="Disable heuristic evaluation"),
 ) -> None:
     """Run the full multi-agent pipeline on a goal."""
     if verbose:
@@ -27,12 +28,23 @@ def run(
 
     async def _run() -> None:
         orch = Orchestrator()
-        result = await orch.run(goal)
+        result = await orch.run(goal, evaluate=not no_eval)
 
         console.print(Panel(Markdown(result["plan"]), title="Plan", border_style="blue"))
         console.print(Panel(Markdown(result["research"]), title="Research", border_style="cyan"))
         console.print(Panel(Markdown(result["critique"]), title="Critique", border_style="yellow"))
         console.print(Panel(Markdown(result["final"]), title="Final Answer", border_style="green"))
+
+        if "evaluation" in result:
+            ev = result["evaluation"]
+            notes = "\n".join(f"- {n}" for n in ev["notes"])
+            console.print(
+                Panel(
+                    f"**Score:** {ev['score']}\n\n{notes}",
+                    title="Evaluation",
+                    border_style="white",
+                )
+            )
 
     asyncio.run(_run())
 

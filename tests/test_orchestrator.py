@@ -18,6 +18,15 @@ async def test_full_pipeline():
     assert result["critique"]
     assert result["final"]
     assert len(result["final"]) > 20
+    assert "evaluation" in result
+    assert "score" in result["evaluation"]
+
+
+@pytest.mark.asyncio
+async def test_pipeline_without_evaluation():
+    orch = Orchestrator()
+    result = await orch.run("Explain multi-agent systems briefly", evaluate=False)
+    assert "evaluation" not in result
 
 
 @pytest.mark.asyncio

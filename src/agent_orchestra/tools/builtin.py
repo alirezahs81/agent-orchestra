@@ -1,3 +1,8 @@
+"""Built-in tools available to all agents."""
+
+from datetime import datetime, timezone
+import re
+
 from agent_orchestra.tools.base import ToolRegistry, tool
 
 registry = ToolRegistry()
@@ -39,7 +44,50 @@ def list_tools() -> str:
     return "Available tools:\n" + "\n".join(lines)
 
 
+@tool(
+    name="current_time",
+    description="Return the current UTC date and time in ISO format.",
+)
+def current_time() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+@tool(
+    name="extract_keywords",
+    description="Extract simple keywords from text (alphanumeric tokens longer than 3 characters).",
+)
+def extract_keywords(text: str) -> str:
+    tokens = re.findall(r"[A-Za-z\u0600-\u06FF]{4,}", text.lower())
+    # simple frequency ranking
+    freq: dict[str, int] = {}
+    for t in tokens:
+        freq[t] = freq.get(t, 0) + 1
+    ranked = sorted(freq.items(), key=lambda x: (-x[1], x[0]))[:12]
+    if not ranked:
+        return "No keywords found."
+    return "Keywords: " + ", ".join(f"{w}({c})" for w, c in ranked)
+
+
+@tool(
+    name="calc",
+    description="Evaluate a simple arithmetic expression (numbers and + - * / ( ) only).",
+)
+def calc(expression: str) -> str:
+    expr = expression.strip()
+    if not re.fullmatch(r"[0-9+\-*/().\s]+", expr):
+        return "Error: only numbers and + - * / ( ) are allowed."
+    try:
+        # Restricted eval for basic arithmetic only
+        result = eval(expr, {"__builtins__": {}}, {})  # noqa: S307
+        return f"Result: {result}"
+    except Exception as e:
+        return f"Error evaluating expression: {e}"
+
+
 registry.register(echo)
 registry.register(word_count)
 registry.register(summarize_local)
 registry.register(list_tools)
+registry.register(current_time)
+registry.register(extract_keywords)
+registry.register(calc)
