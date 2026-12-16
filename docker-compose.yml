@@ -1,0 +1,58 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: agent-orchestra-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  # Pulls the model once Ollama is healthy (one-shot)
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: agent-orchestra-ollama-pull
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama pull $${OLLAMA_MODEL:-llama3.2}
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-orchestra-api
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_PROVIDER: ollama
+      OPENAI_BASE_URL: http://ollama:11434/v1
+      LLM_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      TEMPERATURE: ${TEMPERATURE:-0.3}
+    depends_on:
+      ollama:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  ollama_data:

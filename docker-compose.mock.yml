@@ -1,0 +1,13 @@
+# Lightweight stack: API only with MockLLM (no Ollama, no GPU, instant start)
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-orchestra-api-mock
+    ports:
+      - "8000:8000"
+    environment:
+      # No LLM_PROVIDER / no API key → MockLLM
+      TEMPERATURE: "0.3"
+    restart: unless-stopped

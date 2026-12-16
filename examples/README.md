@@ -10,6 +10,7 @@ Practical examples for **Agent Orchestra**.
 | `04_python_sdk.py` | Use the library from Python (pipeline, agents, tools) |
 | `05_custom_tool_and_agent.py` | Register a custom tool + custom agent |
 | `06_batch_goals.py` | Batch-run multiple goals and print scores |
+| `07_docker_compose.md` | **Docker Compose**: API + Ollama (or Mock-only) |
 
 ## Quick commands
 
@@ -30,12 +31,13 @@ python examples/06_batch_goals.py
 
 ## Ollama (local)
 
-See **[03_ollama_setup.md](03_ollama_setup.md)** for install, model pull, `.env` config, and troubleshooting.
+- Native install: **[03_ollama_setup.md](03_ollama_setup.md)**
+- Docker Compose: **[07_docker_compose.md](07_docker_compose.md)**
 
-Minimal `.env` for Ollama:
+```bash
+# full stack
+docker compose up --build
 
-```env
-LLM_PROVIDER=ollama
-OPENAI_BASE_URL=http://localhost:11434/v1
-LLM_MODEL=llama3.2
+# mock only (no model download)
+docker compose -f docker-compose.mock.yml up --build
 ```
