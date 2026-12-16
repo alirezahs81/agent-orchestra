@@ -10,13 +10,18 @@ class RunRequest(BaseModel):
     )
     evaluate: bool = Field(
         default=True,
-        description="Whether to attach a lightweight heuristic evaluation to the response",
+        description="Whether to attach evaluation to the response",
+    )
+    use_llm_judge: bool = Field(
+        default=False,
+        description="Use LLM-as-judge evaluation (hybrid with heuristic). Requires a real LLM for best results.",
     )
 
 
 class EvaluationOut(BaseModel):
     score: float
     notes: list[str]
+    method: str = "heuristic"
 
 
 class RunResponse(BaseModel):
@@ -25,6 +30,7 @@ class RunResponse(BaseModel):
     research: str
     critique: str
     final: str
+    summary: str | None = None
     evaluation: EvaluationOut | None = None
 
 

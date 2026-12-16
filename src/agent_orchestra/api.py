@@ -7,7 +7,7 @@ app = FastAPI(
     title="Agent Orchestra",
     description=(
         "Multi-agent LLM orchestration API. "
-        "Runs Planner → Researcher → Critic → Executor on a user goal."
+        "Runs Planner → Researcher → Critic → Executor → Summarizer on a user goal."
     ),
     version="0.1.0",
 )
@@ -22,5 +22,9 @@ async def health() -> HealthResponse:
 async def run_agents(req: RunRequest) -> RunResponse:
     """Execute the full multi-agent pipeline on the given goal."""
     orch = Orchestrator()
-    result = await orch.run(req.goal, evaluate=req.evaluate)
+    result = await orch.run(
+        req.goal,
+        evaluate=req.evaluate,
+        use_llm_judge=req.use_llm_judge,
+    )
     return RunResponse(**result)

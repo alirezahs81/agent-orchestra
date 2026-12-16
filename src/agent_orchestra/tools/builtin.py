@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import re
 
 from agent_orchestra.tools.base import ToolRegistry, tool
+from agent_orchestra.tools.web_search import web_search as _web_search_impl
 
 registry = ToolRegistry()
 
@@ -58,7 +59,6 @@ def current_time() -> str:
 )
 def extract_keywords(text: str) -> str:
     tokens = re.findall(r"[A-Za-z\u0600-\u06FF]{4,}", text.lower())
-    # simple frequency ranking
     freq: dict[str, int] = {}
     for t in tokens:
         freq[t] = freq.get(t, 0) + 1
@@ -77,11 +77,25 @@ def calc(expression: str) -> str:
     if not re.fullmatch(r"[0-9+\-*/().\s]+", expr):
         return "Error: only numbers and + - * / ( ) are allowed."
     try:
-        # Restricted eval for basic arithmetic only
         result = eval(expr, {"__builtins__": {}}, {})  # noqa: S307
         return f"Result: {result}"
     except Exception as e:
         return f"Error evaluating expression: {e}"
+
+
+@tool(
+    name="web_search",
+    description=(
+        "Search the public web for a query and return a short summary of results. "
+        "No API key required. Use for factual/up-to-date information."
+    ),
+)
+def web_search(query: str, max_results: str = "5") -> str:
+    try:
+        n = int(max_results)
+    except Exception:
+        n = 5
+    return _web_search_impl(query=query, max_results=n)
 
 
 registry.register(echo)
@@ -91,3 +105,4 @@ registry.register(list_tools)
 registry.register(current_time)
 registry.register(extract_keywords)
 registry.register(calc)
+registry.register(web_search)

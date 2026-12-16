@@ -23,9 +23,25 @@ def test_run_endpoint():
     assert "research" in data
     assert "critique" in data
     assert "final" in data
+    assert "summary" in data
     assert len(data["final"]) > 10
     assert data.get("evaluation") is not None
     assert "score" in data["evaluation"]
+    assert "method" in data["evaluation"]
+
+
+def test_run_with_llm_judge_flag():
+    resp = client.post(
+        "/run",
+        json={
+            "goal": "Explain multi-agent systems briefly",
+            "evaluate": True,
+            "use_llm_judge": True,
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data.get("evaluation") is not None
 
 
 def test_run_without_evaluation():

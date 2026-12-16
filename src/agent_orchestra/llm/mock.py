@@ -16,6 +16,11 @@ class MockLLM(BaseLLM):
         )
         system = next((m["content"] for m in messages if m["role"] == "system"), "")
         system_l = system.lower()
+        user_l = last_user.lower()
+
+        # LLM-as-judge path
+        if "evaluation judge" in system_l or "score the pipeline" in user_l or '"score"' in user_l:
+            return '{"score": 0.88, "notes": ["Plan is structured", "Final answer is relevant", "Summary is concise"]}'
 
         if "planner" in system_l:
             return (
@@ -27,13 +32,18 @@ class MockLLM(BaseLLM):
             )
 
         if "researcher" in system_l:
+            # Occasionally demonstrate a tool call on first turn
+            if "tool result" not in user_l and "web_search" in system_l:
+                # Keep deterministic: only emit tool call if the user text asks for research
+                if "gather" in user_l or "research" in user_l:
+                    return "TOOL: web_search | query=multi-agent LLM systems advantages trade-offs"
             return (
-                f"Research summary related to the goal:\n\n"
-                f"- Multi-agent systems improve specialization, modularity, and reliability.\n"
-                f"- Main trade-offs: higher latency, coordination overhead, and increased cost.\n"
-                f"- Best suited for tasks that can be cleanly decomposed into roles.\n"
-                f"- Shared memory and tool use are critical for effective collaboration.\n"
-                f"- Evaluation and guardrails help keep agent behavior predictable."
+                "Research summary related to the goal:\n\n"
+                "- Multi-agent systems improve specialization, modularity, and reliability.\n"
+                "- Main trade-offs: higher latency, coordination overhead, and increased cost.\n"
+                "- Best suited for tasks that can be cleanly decomposed into roles.\n"
+                "- Shared memory and tool use are critical for effective collaboration.\n"
+                "- Evaluation and guardrails help keep agent behavior predictable."
             )
 
         if "critic" in system_l:
@@ -43,6 +53,15 @@ class MockLLM(BaseLLM):
                 "- Add explicit success criteria for the final answer.\n"
                 "- Consider edge cases, failure modes, and cost/latency constraints.\n"
                 "- Ensure the final answer is actionable and well-structured."
+            )
+
+        if "summarizer" in system_l:
+            return (
+                "Executive summary:\n\n"
+                "Multi-agent LLM systems improve quality through specialization and modular design, "
+                "at the cost of higher latency and coordination complexity. They work best when tasks "
+                "are decomposable, tools and memory are shared, and lightweight evaluation is applied "
+                "to intermediate outputs."
             )
 
         # Executor / default

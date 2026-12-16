@@ -20,7 +20,7 @@ def test_summarize_local():
 def test_list_tools():
     result = registry.run("list_tools")
     assert "echo" in result
-    assert "word_count" in result
+    assert "web_search" in result
     assert "calc" in result
 
 
@@ -45,6 +45,11 @@ def test_extract_keywords():
 def test_current_time():
     result = registry.run("current_time")
     assert "UTC" in result
+
+
+def test_web_search_empty_query():
+    result = registry.run("web_search", query="")
+    assert "Error" in result or "empty" in result.lower()
 
 
 def test_unknown_tool():

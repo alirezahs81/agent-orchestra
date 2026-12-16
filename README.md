@@ -2,9 +2,9 @@
 
 **A clean, production-oriented multi-agent LLM orchestration system.**
 
-Agent Orchestra coordinates four specialized agents — **Planner**, **Researcher**, **Critic**, and **Executor** — to solve complex goals through structured collaboration. It includes shared memory, a tool registry with tool-calling support, an LLM abstraction layer (OpenAI-compatible + mock provider), a lightweight evaluation layer, a FastAPI service, a CLI, and a Streamlit demo.
+Agent Orchestra coordinates five specialized agents — **Planner**, **Researcher**, **Critic**, **Executor**, and **Summarizer** — to solve complex goals through structured collaboration. It includes shared memory, tool use (including real web search), an LLM abstraction layer, heuristic + LLM-as-judge evaluation, a FastAPI service, a CLI, and a Streamlit demo.
 
-Designed to be fully typed, testable, easy to extend, and usable both locally (without an API key) and with real LLM providers.
+Works fully offline via MockLLM, or with any OpenAI-compatible provider.
 
 ---
 
@@ -12,15 +12,15 @@ Designed to be fully typed, testable, easy to extend, and usable both locally (w
 
 | Feature | Description |
 |---------|-------------|
-| **Specialized Agents** | Planner, Researcher, Critic, Executor with clear responsibilities |
+| **5 Specialized Agents** | Planner → Researcher → Critic → Executor → Summarizer |
 | **Tool Use** | Researcher can call tools via a simple text protocol |
-| **Built-in Tools** | echo, word_count, summarize_local, list_tools, current_time, extract_keywords, calc |
+| **Web Search** | Real web search tool (DuckDuckGo, no API key required) |
+| **Built-in Tools** | web_search, calc, extract_keywords, current_time, summarize_local, ... |
 | **Shared Memory** | Conversation history + working memory across agents |
 | **LLM Abstraction** | OpenAI-compatible API + automatic MockLLM fallback |
-| **Evaluation** | Lightweight heuristic quality checks on pipeline outputs |
-| **Orchestrator** | Deterministic pipeline: Plan → Research → Critique → Execute |
-| **FastAPI** | REST API with `/run` and `/health` endpoints |
-| **CLI** | Beautiful terminal output powered by Rich |
+| **Evaluation** | Heuristic checks + optional LLM-as-judge (hybrid) |
+| **FastAPI** | REST API with `/run` and `/health` |
+| **CLI** | Rich terminal UI |
 | **Streamlit Demo** | Interactive web UI |
 | **Tests + CI** | pytest + GitHub Actions (Python 3.10–3.12) |
 | **Docker** | Ready-to-run container |
@@ -34,192 +34,138 @@ User Goal
     │
     ▼
 ┌─────────────┐
-│   Planner   │  → breaks the goal into clear steps
+│   Planner   │  → numbered plan
 └──────┬──────┘
        ▼
 ┌─────────────┐
-│ Researcher  │  → gathers information (can call tools)
+│ Researcher  │  → facts & insights (tools + web_search)
 └──────┬──────┘
        ▼
 ┌─────────────┐
-│   Critic    │  → reviews plan & research, suggests improvements
+│   Critic    │  → review & improvements
 └──────┬──────┘
        ▼
 ┌─────────────┐
-│  Executor   │  → produces the final polished answer
+│  Executor   │  → final polished answer
 └──────┬──────┘
        ▼
 ┌─────────────┐
-│ Evaluation  │  → lightweight quality score + notes
+│ Summarizer  │  → executive summary
+└──────┬──────┘
+       ▼
+┌─────────────┐
+│ Evaluation  │  → heuristic and/or LLM-as-judge score
 └─────────────┘
-```
-
----
-
-## Project Structure
-
-```
-agent-orchestra/
-├── src/agent_orchestra/
-│   ├── agents/              # Planner, Researcher, Critic, Executor
-│   ├── tools/               # Tool base + built-in tools
-│   ├── memory/              # Shared memory
-│   ├── llm/                 # LLM providers (OpenAI-compatible + Mock)
-│   ├── evaluation.py        # Heuristic evaluation
-│   ├── schemas.py           # Pydantic models
-│   ├── orchestrator.py      # Main coordination loop
-│   ├── api.py               # FastAPI application
-│   ├── cli.py               # Command-line interface
-│   └── config.py            # Settings
-├── demo/
-│   └── app.py               # Streamlit demo
-├── tests/
-├── .github/workflows/ci.yml
-├── Dockerfile
-├── .env.example
-├── pyproject.toml
-└── README.md
 ```
 
 ---
 
 ## Quick Start
 
-### 1. Clone & Install
-
 ```bash
 git clone https://github.com/alirezahs81/agent-orchestra.git
 cd agent-orchestra
-
 pip install -e ".[dev]"
-```
 
-### 2. Run without an API key (Mock LLM)
-
-```bash
-# CLI
+# Offline demo (Mock LLM)
 python -m agent_orchestra.cli "What are the trade-offs of multi-agent LLM systems?"
+
+# With LLM-as-judge
+python -m agent_orchestra.cli "Your goal" --llm-judge
 
 # FastAPI
 uvicorn agent_orchestra.api:app --reload
-# Then: POST http://localhost:8000/run  {"goal": "..."}
 
-# Streamlit demo
+# Streamlit
 pip install streamlit
 streamlit run demo/app.py
 ```
 
-### 3. Run with a real LLM
+### Real LLM
 
 ```bash
 cp .env.example .env
-# Edit .env and set OPENAI_API_KEY
+# set OPENAI_API_KEY=...
+# optional: OPENAI_BASE_URL, LLM_MODEL
 
-export OPENAI_API_KEY="sk-..."
-# Optional:
-# export OPENAI_BASE_URL="https://api.openai.com/v1"
-# export LLM_MODEL="gpt-4o-mini"
-
-python -m agent_orchestra.cli "Your goal here"
+python -m agent_orchestra.cli "Your goal" --llm-judge
 ```
 
-Any OpenAI-compatible endpoint works (OpenAI, Azure, Groq, Together, local vLLM, Ollama with OpenAI compatibility, etc.).
+Any OpenAI-compatible endpoint works (OpenAI, Groq, Together, Azure, vLLM, Ollama, ...).
 
 ---
 
-## API Usage
+## API
 
 ```bash
-# Health check
-curl http://localhost:8000/health
-
-# Run the full pipeline
 curl -X POST http://localhost:8000/run \
   -H "Content-Type: application/json" \
-  -d '{"goal": "Explain the benefits of multi-agent systems", "evaluate": true}'
+  -d '{"goal": "Explain multi-agent systems", "evaluate": true, "use_llm_judge": false}'
 ```
 
-**Response shape:**
-
-```json
-{
-  "goal": "...",
-  "plan": "...",
-  "research": "...",
-  "critique": "...",
-  "final": "...",
-  "evaluation": {
-    "score": 0.9,
-    "notes": ["All basic quality checks passed"]
-  }
-}
-```
+Response includes: `plan`, `research`, `critique`, `final`, `summary`, `evaluation`.
 
 ---
 
 ## Tool Calling Protocol
 
-Agents that have `allow_tools = True` (currently the Researcher) can request tools with:
+Agents with `allow_tools = True` (Researcher) can request tools:
 
 ```text
-TOOL: tool_name | arg1=value1 | arg2=value2
+TOOL: web_search | query=multi-agent systems trade-offs
+TOOL: calc | expression=(2+3)*4
+TOOL: extract_keywords | text=some long text here
 ```
 
-The orchestrator executes the tool, feeds the result back, and lets the agent continue.
-
-**Built-in tools:**
+### Built-in tools
 
 | Tool | Description |
 |------|-------------|
-| `echo` | Echo text |
-| `word_count` | Count words |
-| `summarize_local` | Short extractive summary |
-| `list_tools` | List registered tools |
-| `current_time` | Current UTC time |
+| `web_search` | Real web search (DuckDuckGo, no API key) |
+| `calc` | Safe arithmetic |
 | `extract_keywords` | Simple keyword extraction |
-| `calc` | Safe arithmetic calculator |
+| `current_time` | UTC timestamp |
+| `summarize_local` | Extractive summary |
+| `word_count` | Word counter |
+| `list_tools` | List registered tools |
+| `echo` | Echo text |
 
 ---
 
-## Extending the System
+## Evaluation
 
-### Add a new tool
+- **Heuristic** (default): deterministic checks on length, structure, completeness
+- **LLM-as-judge** (`--llm-judge` / `use_llm_judge: true`): model scores the pipeline; blended with heuristic for stability
+- Offline-safe: MockLLM returns a valid judge JSON for tests
+
+---
+
+## Extending
+
+### Add a tool
 
 ```python
 from agent_orchestra.tools import tool, registry
 
-@tool(name="web_search", description="Search the web for a query")
-def web_search(query: str) -> str:
-    # your implementation
-    return f"Results for: {query}"
+@tool(name="my_tool", description="Does something useful")
+def my_tool(query: str) -> str:
+    return f"Result for {query}"
 
-registry.register(web_search)
+registry.register(my_tool)
 ```
 
-### Add a new agent
+### Add an agent
 
 ```python
 from agent_orchestra.agents.base import BaseAgent
 
-class SummarizerAgent(BaseAgent):
-    name = "summarizer"
+class MyAgent(BaseAgent):
+    name = "my_agent"
     allow_tools = False
-    system_prompt = "You are a concise summarizer..."
+    system_prompt = "You are ..."
 ```
 
-Then wire it into the `Orchestrator`.
-
-### Swap the LLM
-
-```python
-from agent_orchestra.llm import OpenAICompatibleLLM
-
-llm = OpenAICompatibleLLM(
-    api_key="...",
-    base_url="https://api.groq.com/openai/v1",
-    model="llama-3.1-70b-versatile",
-)
-```
+Wire it into `Orchestrator`.
 
 ---
 
@@ -227,10 +173,9 @@ llm = OpenAICompatibleLLM(
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `OPENAI_API_KEY` | `None` | If missing, MockLLM is used |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible endpoint |
+| `OPENAI_API_KEY` | `None` | If missing → MockLLM |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible base URL |
 | `LLM_MODEL` | `gpt-4o-mini` | Model name |
-| `MAX_STEPS` | `8` | Reserved for future iterative loops |
 | `TEMPERATURE` | `0.3` | Sampling temperature |
 
 ---
@@ -242,8 +187,6 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-CI runs on every push/PR for Python 3.10, 3.11, and 3.12.
-
 ---
 
 ## Docker
@@ -252,16 +195,6 @@ CI runs on every push/PR for Python 3.10, 3.11, and 3.12.
 docker build -t agent-orchestra .
 docker run -p 8000:8000 -e OPENAI_API_KEY=sk-... agent-orchestra
 ```
-
----
-
-## Design Principles
-
-- **Clear separation of concerns** — agents, tools, memory, LLM, and evaluation are independent
-- **Local-first** — works fully offline via MockLLM
-- **Typed & validated** — Pydantic models throughout
-- **Testable** — pure async interfaces, deterministic evaluation
-- **Extensible** — add agents/tools without touching the core loop
 
 ---
 
