@@ -18,16 +18,6 @@ class OllamaLLM(BaseLLM):
     No API key required (Ollama ignores/accepts a dummy key).
     """
 
-    def __init(
-        self,
-        model: str = "llama3.2",
-        base_url: str = "http://localhost:11434/v1",
-        timeout: float = 120.0,
-    ) -> None:
-        self.model = model
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
-
     def __init__(
         self,
         model: str = "llama3.2",
