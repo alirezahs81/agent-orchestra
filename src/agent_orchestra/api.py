@@ -1,34 +1,26 @@
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
 
 from agent_orchestra.orchestrator import Orchestrator
+from agent_orchestra.schemas import HealthResponse, RunRequest, RunResponse
 
 app = FastAPI(
     title="Agent Orchestra",
-    description="Multi-agent LLM orchestration API",
+    description=(
+        "Multi-agent LLM orchestration API. "
+        "Runs Planner → Researcher → Critic → Executor on a user goal."
+    ),
     version="0.1.0",
 )
 
 
-class RunRequest(BaseModel):
-    goal: str = Field(..., min_length=3, examples=["Explain the benefits of multi-agent systems"])
-
-
-class RunResponse(BaseModel):
-    goal: str
-    plan: str
-    research: str
-    critique: str
-    final: str
-
-
-@app.get("/health")
-async def health():
-    return {"status": "ok"}
+@app.get("/health", response_model=HealthResponse)
+async def health() -> HealthResponse:
+    return HealthResponse()
 
 
 @app.post("/run", response_model=RunResponse)
-async def run_agents(req: RunRequest):
+async def run_agents(req: RunRequest) -> RunResponse:
+    """Execute the full multi-agent pipeline on the given goal."""
     orch = Orchestrator()
     result = await orch.run(req.goal)
-    return result
+    return RunResponse(**result)

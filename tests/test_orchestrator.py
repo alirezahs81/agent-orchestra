@@ -1,10 +1,10 @@
 import pytest
 
-from agent_orchestra.orchestrator import Orchestrator
+from agent_orchestra.agents import CriticAgent, ExecutorAgent, PlannerAgent, ResearcherAgent
 from agent_orchestra.llm.mock import MockLLM
 from agent_orchestra.memory import Memory
+from agent_orchestra.orchestrator import Orchestrator
 from agent_orchestra.tools import registry
-from agent_orchestra.agents import PlannerAgent, ResearcherAgent, CriticAgent, ExecutorAgent
 
 
 @pytest.mark.asyncio
@@ -12,12 +12,12 @@ async def test_full_pipeline():
     orch = Orchestrator()
     result = await orch.run("Explain multi-agent systems briefly")
 
-    assert "goal" in result
-    assert "plan" in result
-    assert "research" in result
-    assert "critique" in result
-    assert "final" in result
-    assert len(result["final"]) > 10
+    assert result["goal"]
+    assert result["plan"]
+    assert result["research"]
+    assert result["critique"]
+    assert result["final"]
+    assert len(result["final"]) > 20
 
 
 @pytest.mark.asyncio
@@ -25,9 +25,33 @@ async def test_planner_agent():
     llm = MockLLM()
     memory = Memory()
     agent = PlannerAgent(llm, memory, registry)
-    reply = await agent.run("Create a plan for writing a blog post")
+    reply = await agent.run("Create a plan for writing a technical blog post")
     assert isinstance(reply, str)
-    assert len(reply) > 5
+    assert len(reply) > 10
+
+
+@pytest.mark.asyncio
+async def test_researcher_agent():
+    llm = MockLLM()
+    memory = Memory()
+    agent = ResearcherAgent(llm, memory, registry)
+    reply = await agent.run("Research the benefits of multi-agent systems")
+    assert isinstance(reply, str)
+    assert len(reply) > 10
+
+
+@pytest.mark.asyncio
+async def test_critic_and_executor():
+    llm = MockLLM()
+    memory = Memory()
+
+    critic = CriticAgent(llm, memory, registry)
+    critique = await critic.run("Review this plan: 1. Research 2. Write")
+    assert len(critique) > 5
+
+    executor = ExecutorAgent(llm, memory, registry)
+    final = await executor.run("Produce the final answer")
+    assert len(final) > 5
 
 
 @pytest.mark.asyncio
@@ -37,3 +61,4 @@ async def test_memory():
     mem.set("key", "value")
     assert mem.get("key") == "value"
     assert len(mem.get_messages()) == 1
+    assert mem.get("missing", "default") == "default"

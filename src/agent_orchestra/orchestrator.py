@@ -1,13 +1,17 @@
+import logging
+
 from agent_orchestra.agents import CriticAgent, ExecutorAgent, PlannerAgent, ResearcherAgent
 from agent_orchestra.llm import get_llm
 from agent_orchestra.memory import Memory
 from agent_orchestra.tools import registry
 
+logger = logging.getLogger(__name__)
+
 
 class Orchestrator:
-    """Coordinates the multi-agent loop: Plan → Research → Critique → Execute."""
+    """Coordinates the multi-agent pipeline: Plan → Research → Critique → Execute."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.llm = get_llm()
         self.memory = Memory()
         self.tools = registry
@@ -17,30 +21,41 @@ class Orchestrator:
         self.critic = CriticAgent(self.llm, self.memory, self.tools)
         self.executor = ExecutorAgent(self.llm, self.memory, self.tools)
 
-    async def run(self, goal: str) -> dict:
+    async def run(self, goal: str) -> dict[str, str]:
+        logger.info("Starting orchestration for goal: %s", goal[:80])
+
         self.memory.add("user", goal)
 
         plan = await self.planner.run(
-            f"Create a step-by-step plan for the following goal:\n\n{goal}"
+            f"Create a clear, numbered step-by-step plan for the following goal.\n"
+            f"Keep it between 3 and 6 concrete steps.\n\nGoal:\n{goal}"
         )
         self.memory.set("plan", plan)
+        logger.debug("Plan produced")
 
         research = await self.researcher.run(
-            f"Goal: {goal}\n\nPlan:\n{plan}\n\nGather relevant information and insights."
+            f"Goal:\n{goal}\n\nPlan:\n{plan}\n\n"
+            f"Gather relevant information, facts, and insights that will help achieve the goal. "
+            f"Be structured and factual."
         )
         self.memory.set("research", research)
+        logger.debug("Research produced")
 
         critique = await self.critic.run(
-            f"Goal: {goal}\n\nPlan:\n{plan}\n\nResearch:\n{research}\n\n"
-            "Review the above and suggest improvements."
+            f"Goal:\n{goal}\n\nPlan:\n{plan}\n\nResearch:\n{research}\n\n"
+            f"Review the plan and research. Point out weaknesses, missing pieces, "
+            f"and concrete improvements. Be constructive."
         )
         self.memory.set("critique", critique)
+        logger.debug("Critique produced")
 
         final = await self.executor.run(
-            f"Goal: {goal}\n\nPlan:\n{plan}\n\nResearch:\n{research}\n\n"
-            f"Critique:\n{critique}\n\nProduce the final polished answer."
+            f"Goal:\n{goal}\n\nPlan:\n{plan}\n\nResearch:\n{research}\n\n"
+            f"Critique:\n{critique}\n\n"
+            f"Using all of the above, produce the final polished, complete answer."
         )
         self.memory.set("final", final)
+        logger.info("Orchestration finished")
 
         return {
             "goal": goal,

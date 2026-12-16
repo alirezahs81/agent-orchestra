@@ -1,22 +1,31 @@
 import asyncio
+import logging
 
 import typer
 from rich.console import Console
-from rich.panel import Panel
 from rich.markdown import Markdown
+from rich.panel import Panel
 
 from agent_orchestra.orchestrator import Orchestrator
 
-app = typer.Typer(help="Agent Orchestra CLI")
+app = typer.Typer(add_completion=False, help="Agent Orchestra — multi-agent LLM CLI")
 console = Console()
 
 
 @app.command()
-def run(goal: str = typer.Argument(..., help="The goal for the agents to solve")):
+def run(
+    goal: str = typer.Argument(..., help="The goal for the agents to solve"),
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging"),
+) -> None:
     """Run the full multi-agent pipeline on a goal."""
-    console.print(Panel(f"[bold]Goal:[/bold] {goal}", title="Agent Orchestra"))
+    if verbose:
+        logging.basicConfig(level=logging.DEBUG)
+    else:
+        logging.basicConfig(level=logging.WARNING)
 
-    async def _run():
+    console.print(Panel(f"[bold]Goal:[/bold] {goal}", title="Agent Orchestra", border_style="magenta"))
+
+    async def _run() -> None:
         orch = Orchestrator()
         result = await orch.run(goal)
 

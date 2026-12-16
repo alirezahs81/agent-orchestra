@@ -1,7 +1,11 @@
+import logging
+
 import httpx
 
 from agent_orchestra.config import settings
 from agent_orchestra.llm.base import BaseLLM
+
+logger = logging.getLogger(__name__)
 
 
 class OpenAICompatibleLLM(BaseLLM):
@@ -10,7 +14,7 @@ class OpenAICompatibleLLM(BaseLLM):
         api_key: str | None = None,
         base_url: str | None = None,
         model: str | None = None,
-    ):
+    ) -> None:
         self.api_key = api_key or settings.openai_api_key
         self.base_url = (base_url or settings.openai_base_url).rstrip("/")
         self.model = model or settings.llm_model
@@ -35,7 +39,7 @@ class OpenAICompatibleLLM(BaseLLM):
             "max_tokens": max_tokens,
         }
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with httpx.AsyncClient(timeout=90.0) as client:
             resp = await client.post(
                 f"{self.base_url}/chat/completions",
                 headers=headers,
@@ -43,4 +47,6 @@ class OpenAICompatibleLLM(BaseLLM):
             )
             resp.raise_for_status()
             data = resp.json()
-            return data["choices"][0]["message"]["content"]
+            content = data["choices"][0]["message"]["content"]
+            logger.debug("LLM response received (%d chars)", len(content))
+            return content
