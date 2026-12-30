@@ -7,9 +7,9 @@ from agent_orchestra.agents.summarizer import SummarizerAgent
 
 __all__ = [
     "BaseAgent",
-    "PlannerAgent",
-    "ResearcherAgent",
     "CriticAgent",
     "ExecutorAgent",
+    "PlannerAgent",
+    "ResearcherAgent",
     "SummarizerAgent",
 ]
